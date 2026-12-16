@@ -21,9 +21,20 @@ const CASE_HIT_THRESHOLD = 0.01;
 const BULK_THRESHOLD = 0.50;
 const BULK_RATE      = 0.01;
 
-/** Realizable effective price: prefer marketPrice, fall back to midPrice, clamp bulk. */
+/**
+ * Card's listed price: marketPrice (recent sales) when it exists; otherwise the
+ * lowest current listing, the conservative choice for brand-new chase cards with
+ * no sales yet. midPrice only as a last resort when there's no low listing either.
+ */
+export function listedPrice(entry: PriceEntry): number {
+  if (entry.marketPrice > 0) return entry.marketPrice;
+  if (entry.lowPrice > 0) return entry.lowPrice;
+  return entry.midPrice;
+}
+
+/** Realizable effective price: listedPrice(), with bulk clamped. */
 function effectivePrice(entry: PriceEntry): number {
-  const raw = entry.marketPrice > 0 ? entry.marketPrice : entry.midPrice;
+  const raw = listedPrice(entry);
   return raw >= BULK_THRESHOLD ? raw : BULK_RATE;
 }
 

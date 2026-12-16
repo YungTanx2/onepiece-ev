@@ -2,7 +2,7 @@ import express from 'express';
 import path from 'path';
 import cron from 'node-cron';
 import { fetchProducts, fetchPrices, extractCards, matchPrices, ExtendedDataEntry } from './tcgcsv';
-import { calculateEV } from './calculator';
+import { calculateEV, listedPrice } from './calculator';
 import { SUPPORTED_SETS, DEFAULT_SET_ID } from './sets';
 import { loadPullRates } from './pull-rates-loader';
 import { scanCard } from './spike-check';
@@ -136,7 +136,7 @@ app.get('/api/analyze', async (req, res) => {
       const boxEntry = boxProduct
         ? prices.find((pr) => pr.productId === boxProduct.productId && pr.subTypeName === 'Normal')
         : undefined;
-      const fetched = boxEntry ? (boxEntry.marketPrice ?? boxEntry.midPrice ?? null) : null;
+      const fetched = boxEntry ? (boxEntry.marketPrice || boxEntry.lowPrice || boxEntry.midPrice || null) : null;
 
       if (fetched !== null) {
         boxCost = fetched;
@@ -197,7 +197,7 @@ app.get('/api/scan-set', async (req, res) => {
     // whether the card is a pack-pull (Foil) or Starter Deck reprint (Normal).
     const MIN_PRICE = 1.0;
     const eligible = entries.filter(e => {
-      const price = e.marketPrice > 0 ? e.marketPrice : e.midPrice;
+      const price = listedPrice(e);
       return price >= MIN_PRICE;
     });
 
@@ -210,7 +210,7 @@ app.get('/api/scan-set', async (req, res) => {
     for (let i = 0; i < eligible.length; i += BATCH_SIZE) {
       const batch = eligible.slice(i, i + BATCH_SIZE);
       await Promise.all(batch.map(async (entry, batchIdx) => {
-        const marketPrice = entry.marketPrice > 0 ? entry.marketPrice : entry.midPrice;
+        const marketPrice = listedPrice(entry);
         const key = `${entry.productId}:${entry.subType}`;
         const cached = scanCache.get(key);
         let result: ScanCardResult;
